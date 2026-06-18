@@ -26,6 +26,7 @@ search_term = f'(matK[Gene] OR "maturase K"[All Fields] and 300:5000[Sequence Le
 #A coletanea de todos ids
 all_ids = []
 tax_ids = []
+metadata = []
 a = list()
 
 nomes = list(listaNomeOficial)
@@ -56,6 +57,13 @@ while nomes:
             handle.close() 
             for item in summaries: 
                 tax_ids.append(int(item["TaxId"]))
+                metadata.append({
+                    "accession": item["Caption"],
+                    "taxid": int(item["TaxId"]),
+                    "create_date": item.get("CreateDate", ""),
+                    "update_date": item.get("UpdateDate", ""),
+                    "title": item.get("Title", "")
+                    })
         sinonimos = df[df["specie"] == nome]["synonym"].dropna().unique()
 
         for sinonimo in sinonimos:
@@ -75,6 +83,13 @@ while nomes:
 
             for item in summaries:
                 tax_ids.append(int(item["TaxId"]))
+                metadata.append({
+                    "accession": item["Caption"],
+                    "taxid": int(item["TaxId"]),
+                    "create_date": item.get("CreateDate", ""),
+                    "update_date": item.get("UpdateDate", ""),
+                    "title": item.get("Title", "")
+                    })
 
             time.sleep(0.1)
             
