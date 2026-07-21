@@ -9,7 +9,7 @@ import pandas as pd
 #A
 #Aqui estão as informações necessárias do pandas e do Bio
 usecols = ["specie","synonym"]
-df = pd.read_csv("aceitos_e_sinonimos_editado.csv", sep=";", usecols=usecols)
+df = pd.read_csv("aceitos_e_sinonimos_final.csv", sep=";", usecols=usecols)
 ncbi = NCBITaxa()
 Entrez.email = "57024740015@unicentro.edu.br"
 Entrez.api_key = "ee0f706baf098ef31b0c939dbb92e2319a08"
@@ -20,14 +20,15 @@ listaNomeSinonimo = df["synonym"].unique()
 print(ncbi.translate_to_names([9808, 9807]))
 #Termo que vai definir o gene da pesquisa (Pelo menos uma dessas tem que ter um # em seu inicio)
 
-#search_term = f'(ITS2[Gene] OR "internal transcribed spacer 2"[All Fields])'
-search_term = f'(matK[Gene] OR "maturase K"[All Fields] and 300:5000[Sequence Length])'
+search_term = f'((ITS2[Gene] OR "internal transcribed spacer 2"[All Fields]) and 200:5000[Sequence Length])'
+#search_term = f'((matK[Gene] OR "maturase K"[All Fields]) AND 200:5000[Sequence Length])'
 
 #A coletanea de todos ids
 all_ids = []
 tax_ids = []
+metadata = []
 a = list()
-
+print()
 nomes = list(listaNomeOficial)
 #Percorre a lista dos nomes oficiais e armazena seus id (também está printando a espécie atual
 #                                                        e a quantidade de blasts que ela tem)
@@ -51,12 +52,28 @@ while nomes:
         all_ids.extend(ids)
         
         if ids: 
+            all_ids = sorted(set(all_ids))
             handle = Entrez.esummary(db="nucleotide", id=",".join(ids))
             summaries = Entrez.read(handle) 
             handle.close() 
             for item in summaries: 
                 tax_ids.append(int(item["TaxId"]))
-        sinonimos = df[df["specie"] == nome]["synonym"].dropna().unique()
+                metadata.append({
+                    "accession": item["Caption"],
+                    "taxid": int(item["TaxId"]),
+                    "create_date": item.get("CreateDate", ""),
+                    "update_date": item.get("UpdateDate", ""),
+                    "title": item.get("Title", "")
+                    })
+        sinonimos = (
+            df[df['specie'] == nome]['synonym']
+            .dropna()
+            .astype(str)
+            .str.strip()
+            .unique()
+        )
+
+        sinonimos = [s for s in sinonimos if s and s != nome]
 
         for sinonimo in sinonimos:
             term_sin = f'({search_term}) AND "{sinonimo}"[Organism]'
@@ -67,34 +84,44 @@ while nomes:
             print(record_sin["Count"])
             ids_sin = record_sin["IdList"]
             all_ids.extend(ids_sin)
+            all_ids = sorted(set(all_ids))
 
             if ids_sin:
                 handle = Entrez.esummary(db="nucleotide", id=",".join(ids_sin))
                 summaries = Entrez.read(handle)
                 handle.close()
 
-            for item in summaries:
-                tax_ids.append(int(item["TaxId"]))
-
+                for item in summaries:
+                    tax_ids.append(int(item["TaxId"]))
+                    metadata.append({
+                        "accession": item["Caption"],
+                        "taxid": int(item["TaxId"]),
+                        "create_date": item.get("CreateDate", ""),
+                        "update_date": item.get("UpdateDate", ""),
+                        "title": item.get("Title", "")
+                    })
             time.sleep(0.1)
-            
 
+            
         time.sleep(0.1)
         nomes.pop(0)
         os.system('clear') or None
+
+    except KeyboardInterrupt:
+        break
     except:
         barrap.update(-1)
         os.system('clear') or None
         print("explodiu")
 
 
-
+print("oiii")
 handle = Entrez.efetch(db="nucleotide", id=all_ids, rettype="fasta", retmode="text")
 sequences = list(SeqIO.parse(handle, "fasta"))
 handle.close()
 
 #Aqui escreve no .fasta
-with open("matK_Atlantic_Forest.fasta", "w") as out:
+with open("ITS2_Atlantic_Forest.fasta", "w") as out:
     SeqIO.write(sequences, out, "fasta")
 
 
@@ -120,7 +147,7 @@ for taxid in tax_ids:
 
     rank_map_total[taxid] = rank_map
 
-with open("matK_Atlantic_Forest_tax.fasta", "w") as out:
+with open("ITS2_Atlantic_Forest_tax.fasta", "w") as out:
     for seq, taxid in zip(sequences, tax_ids):
 
         rank_map = rank_map_total.get(taxid, {})
@@ -136,7 +163,6 @@ with open("matK_Atlantic_Forest_tax.fasta", "w") as out:
 
         out.write(header)
         out.write(str(seq.seq) + "\n")
-
 
 #filtro matk 297 - 5000
 #filtro its2 200 - 5000
