@@ -6,7 +6,7 @@ import os
 import time
 import pandas as pd
 
-
+carregar_data()
 #Aqui estão as informações necessárias do pandas e do Bio
 usecols = ["specie","synonym"]
 df = pd.read_csv("aceitos_e_sinonimos_final.csv", sep=";", usecols=usecols)
