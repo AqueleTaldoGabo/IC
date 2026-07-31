@@ -1,12 +1,12 @@
 from Bio import Entrez, SeqIO
 from ete3 import NCBITaxa
 from tqdm import tqdm
+from datetime import datetime
 import os
 import time
 import pandas as pd
 
 
-#A
 #Aqui estão as informações necessárias do pandas e do Bio
 usecols = ["specie","synonym"]
 df = pd.read_csv("aceitos_e_sinonimos_final.csv", sep=";", usecols=usecols)
@@ -20,9 +20,12 @@ listaNomeSinonimo = df["synonym"].unique()
 print(ncbi.translate_to_names([9808, 9807]))
 #Termo que vai definir o gene da pesquisa (Pelo menos uma dessas tem que ter um # em seu inicio)
 
-search_term = f'((ITS2[Gene] OR "internal transcribed spacer 2"[All Fields]) and 200:5000[Sequence Length])'
+search_term = f'((ITS2[Gene] OR "internal transcribed spacer 2"[All Fields]) and 200:5000[Sequence Length]) and ("{dataApartir}"[CDAT] : "3000"[CDAT])'
 #search_term = f'((matK[Gene] OR "maturase K"[All Fields]) AND 200:5000[Sequence Length])'
 
+arquivo_data = "ultimas_pesquisa.txt"
+
+dataApartir = 
 #A coletanea de todos ids
 all_ids = []
 tax_ids = []
@@ -31,7 +34,7 @@ a = list()
 print()
 nomes = list(listaNomeOficial)
 #Percorre a lista dos nomes oficiais e armazena seus id (também está printando a espécie atual
-#                                                        e a quantidade de blasts que ela tem)
+#e a quantidade de blasts que ela tem)
 barrap = tqdm(nomes)
 while nomes:
     try:
@@ -164,6 +167,21 @@ with open("ITS2_Atlantic_Forest_tax.fasta", "w") as out:
         out.write(header)
         out.write(str(seq.seq) + "\n")
 
+salvar_data()
 #filtro matk 297 - 5000
 #filtro its2 200 - 5000
 #ete2 <- procura
+
+def carregar_data():
+    if os.path.exists(arquivo_data):
+        with open(arquivo_data, "r") as f:
+            return f.read().strip()
+    else:
+        # Primeira execução
+        return "1982/01/01"
+
+def salvar_data():
+    agora = datetime.now().strftime("%Y/%m/%d")
+    with open(arquivo_data, "w") as f:
+        f.write(agora)
+
