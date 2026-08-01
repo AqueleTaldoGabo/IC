@@ -1,28 +1,42 @@
 from Bio import Entrez, SeqIO
 from ete3 import NCBITaxa
 from tqdm import tqdm
+from datetime import datetime
 import os
 import time
 import pandas as pd
 
 
-#A
+def carregar_data(arquivo_data):
+    if os.path.exists(arquivo_data):
+        with open(arquivo_data, "r") as f:
+            return f.read().strip()
+    else:
+        # Primeira execução
+        return "1982/01/01"
+
+def salvar_data(arquivo_data):
+    agora = datetime.now().strftime("%Y/%m/%d")
+    with open(arquivo_data, "w") as f:
+        f.write(agora)
+
+arquivo_data = "ultimas_pesquisa.txt"
+dataApartir = carregar_data(arquivo_data)
+
 #Aqui estão as informações necessárias do pandas e do Bio
 usecols = ["specie","synonym"]
 df = pd.read_csv("aceitos_e_sinonimos_final.csv", sep=";", usecols=usecols)
 ncbi = NCBITaxa()
 Entrez.email = "57024740015@unicentro.edu.br"
 Entrez.api_key = "ee0f706baf098ef31b0c939dbb92e2319a08"
+
 #A lista dos nomes das espécies, sendo separada pelos nomes aceitos e sinonimos
 listaNomeOficial = df["specie"].unique()
 listaNomeSinonimo = df["synonym"].unique()
 
-print(ncbi.translate_to_names([9808, 9807]))
 #Termo que vai definir o gene da pesquisa (Pelo menos uma dessas tem que ter um # em seu inicio)
-
 search_term = f'((ITS2[Gene] OR "internal transcribed spacer 2"[All Fields]) and 200:5000[Sequence Length])'
-#search_term = f'((matK[Gene] OR "maturase K"[All Fields]) AND 200:5000[Sequence Length])'
-
+print(f"Iniciando busca a partir da data: {dataApartir}")
 #A coletanea de todos ids
 all_ids = []
 tax_ids = []
@@ -30,17 +44,16 @@ metadata = []
 a = list()
 print()
 nomes = list(listaNomeOficial)
-#Percorre a lista dos nomes oficiais e armazena seus id (também está printando a espécie atual
-#                                                        e a quantidade de blasts que ela tem)
-barrap = tqdm(nomes)
+
+barrap = tqdm(total=len(nomes))
 while nomes:
     try:
         barrap.update(1)
         nome = nomes[0]
         print(nome)
-        term = f'({search_term}) AND {nome}[Organism]'
+        term = f'({search_term}) AND "{nome}"[Organism]'
 
-        handle = Entrez.esearch(db="nucleotide", term=term, retmax=100)
+        handle = Entrez.esearch(db="nucleotide", term=term, mindate=dataApartir, maxdate="3000/12/31", retmax=300)
         record = Entrez.read(handle)
         handle.close()
         print(record["Count"])
@@ -109,18 +122,23 @@ while nomes:
 
     except KeyboardInterrupt:
         break
-    except:
+    except Exception as e:
         barrap.update(-1)
         os.system('clear') or None
         print("explodiu")
+        time.sleep(2)
 
 
 print("oiii")
-handle = Entrez.efetch(db="nucleotide", id=all_ids, rettype="fasta", retmode="text")
-sequences = list(SeqIO.parse(handle, "fasta"))
-handle.close()
 
-#Aqui escreve no .fasta
+sequences = []
+batch_size = 200
+for i in range(0, len(all_ids), batch_size):
+    lote = all_ids[i:i + batch_size]
+    handle = Entrez.efetch(db="nucleotide", id=lote, rettype="fasta", retmode="text")
+    sequences.extend(list(SeqIO.parse(handle, "fasta")))
+    handle.close()
+
 with open("ITS2_Atlantic_Forest.fasta", "w") as out:
     SeqIO.write(sequences, out, "fasta")
 
@@ -164,6 +182,4 @@ with open("ITS2_Atlantic_Forest_tax.fasta", "w") as out:
         out.write(header)
         out.write(str(seq.seq) + "\n")
 
-#filtro matk 297 - 5000
-#filtro its2 200 - 5000
-#ete2 <- procura
+salvar_data(arquivo_data)
