@@ -22,6 +22,7 @@ def salvar_data(arquivo_data):
 
 arquivo_data = "ultimas_pesquisa.txt"
 dataApartir = carregar_data(arquivo_data)
+modo_escrita = "a" if os.path.exists(arquivo_data) else "w"
 
 #Aqui estão as informações necessárias do pandas e do Bio
 usecols = ["specie","synonym"]
@@ -35,7 +36,8 @@ listaNomeOficial = df["specie"].unique()
 listaNomeSinonimo = df["synonym"].unique()
 
 #Termo que vai definir o gene da pesquisa (Pelo menos uma dessas tem que ter um # em seu inicio)
-search_term = f'((ITS2[Gene] OR "internal transcribed spacer 2"[All Fields]) and 200:5000[Sequence Length])'
+search_term = f'(ITS2[Gene] OR "internal transcribed spacer 2"[All Fields]) AND 200:5000[Sequence Length] AND {dataApartir}[PDAT]:3000/12/31[PDAT]'
+#search_term = f'((matK[Gene] OR "maturase K"[All Fields]) AND 200:5000[Sequence Length] AND {dataApartir}[PDAT]:3000/12/31[PDAT])'
 print(f"Iniciando busca a partir da data: {dataApartir}")
 #A coletanea de todos ids
 all_ids = []
@@ -53,7 +55,7 @@ while nomes:
         print(nome)
         term = f'({search_term}) AND "{nome}"[Organism]'
 
-        handle = Entrez.esearch(db="nucleotide", term=term, mindate=dataApartir, maxdate="3000/12/31", retmax=300)
+        handle = Entrez.esearch(db="nucleotide", term=term, retmax=300)
         record = Entrez.read(handle)
         handle.close()
         print(record["Count"])
@@ -91,7 +93,7 @@ while nomes:
         for sinonimo in sinonimos:
             term_sin = f'({search_term}) AND "{sinonimo}"[Organism]'
             print(sinonimo)
-            handle = Entrez.esearch(db="nucleotide", term=term_sin, retmax=100)
+            handle = Entrez.esearch(db="nucleotide", term=term_sin, retmax=300)
             record_sin = Entrez.read(handle)
             handle.close()
             print(record_sin["Count"])
@@ -132,14 +134,19 @@ while nomes:
 print("oiii")
 
 sequences = []
-batch_size = 200
+batch_size = 50
 for i in range(0, len(all_ids), batch_size):
     lote = all_ids[i:i + batch_size]
-    handle = Entrez.efetch(db="nucleotide", id=lote, rettype="fasta", retmode="text")
-    sequences.extend(list(SeqIO.parse(handle, "fasta")))
-    handle.close()
+    for tentativa in range(3):
+        try:
+            handle = Entrez.efetch(db="nucleotide", id=lote, rettype="fasta", retmode="text")
+            sequences.extend(list(SeqIO.parse(handle, "fasta")))
+            handle.close()
+            break
+        except Exception:
+            time.sleep(2)
 
-with open("ITS2_Atlantic_Forest.fasta", "w") as out:
+with open("ITS2_Atlantic_Forest.fasta", modo_escrita) as out:
     SeqIO.write(sequences, out, "fasta")
 
 
@@ -151,21 +158,25 @@ ranks_desejados = ["kingdom", "phylum", "class", "order", "family", "genus", "sp
 rank_map_total = {}
 
 for taxid in tax_ids:
-    lineage = ncbi.get_lineage(taxid)
-    ranks = ncbi.get_rank(lineage)
-    names_lineage = ncbi.get_taxid_translator(lineage)
+    try:
+        lineage = ncbi.get_lineage(taxid)
+        ranks = ncbi.get_rank(lineage)
+        names_lineage = ncbi.get_taxid_translator(lineage)
 
-    rank_map = {}
-    for lin_id in lineage:
-        rank = ranks.get(lin_id)
-        if rank in ranks_desejados:
-            nome = names_lineage.get(lin_id, "")
-            nome = nome.replace(" ", "_")
-            rank_map[rank] = nome
+        rank_map = {}
+        for lin_id in lineage:
+            rank = ranks.get(lin_id)
+            if rank in ranks_desejados:
+                nome = names_lineage.get(lin_id, "")
+                nome = nome.replace(" ", "_")
+                rank_map[rank] = nome
 
-    rank_map_total[taxid] = rank_map
+        rank_map_total[taxid] = rank_map
+    except ValueError:
+        print(f"Aviso: TaxID {taxid} nao encontrado na base local do ETE3.")
+        rank_map_total[taxid] = {}
 
-with open("ITS2_Atlantic_Forest_tax.fasta", "w") as out:
+with open("ITS2_Atlantic_Forest_tax.fasta", modo_escrita) as out:
     for seq, taxid in zip(sequences, tax_ids):
 
         rank_map = rank_map_total.get(taxid, {})
@@ -183,3 +194,44 @@ with open("ITS2_Atlantic_Forest_tax.fasta", "w") as out:
         out.write(str(seq.seq) + "\n")
 
 salvar_data(arquivo_data)
+
+
+if metadata:
+    df_meta = pd.DataFrame(metadata).drop_duplicates(subset=["accession"])
+
+    df_meta["family"] = df_meta["taxid"].apply(
+        lambda x: rank_map_total.get(x, {}).get("family", "Nao_Identificada")
+    )
+    df_meta["species"] = df_meta["taxid"].apply(
+        lambda x: rank_map_total.get(x, {}).get("species", "Nao_Identificada")
+    )
+    df_meta["ano"] = pd.to_datetime(
+        df_meta["create_date"], errors="coerce"
+    ).dt.year
+
+    resumo_familias = (
+        df_meta.groupby("family")
+        .agg(
+            total_sequencias=("accession", "count"),
+            qtd_especies=("species", lambda x: x[x != "Nao_Identificada"].nunique())
+        )
+        .reset_index()
+        .sort_values(by="total_sequencias", ascending=False)
+    )
+    evolucao_ano = (
+        df_meta.groupby("ano")
+        .size()
+        .reset_index(name="quantidade_sequencias")
+        .sort_values(by="ano")
+    )
+
+    evolucao_familias_ano = pd.crosstab(df_meta["family"], df_meta["ano"])
+
+    try:
+        with pd.ExcelWriter("relatorio_sequencias.xlsx", engine="openpyxl") as writer:
+            resumo_familias.to_excel(writer, sheet_name="Resumo_Familias", index=False)
+            evolucao_ano.to_excel(writer, sheet_name="Evolucao_Geral_Ano", index=False)
+            evolucao_familias_ano.to_excel(writer, sheet_name="Evolucao_Familias_Ano")
+        print("Planilha relatorio_sequencias.xlsx gerada com sucesso!")
+    except Exception as e:
+        print(f"Erro ao salvar arquivo Excel: {e}")

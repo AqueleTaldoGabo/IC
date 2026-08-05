@@ -18,6 +18,8 @@
           pkgs.python313Packages.biopython
           pkgs.python313Packages.tqdm
           pkgs.python313Packages.ete3
+          pkgs.python313Packages.matplotlib
+          pkgs.python313Packages.openpyxl
         ];
 
         shellHook = ''
