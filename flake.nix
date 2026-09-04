@@ -18,8 +18,10 @@
           pkgs.python313Packages.biopython
           pkgs.python313Packages.tqdm
           pkgs.python313Packages.ete3
+          pkgs.python313Packages.tkinter
           pkgs.python313Packages.matplotlib
-          pkgs.python313Packages.openpyxl
+          pkgs.python313Packages.seaborn
+          pkgs.python313Packages.scikit-learn
         ];
 
         shellHook = ''
