@@ -22,6 +22,7 @@
           pkgs.python313Packages.matplotlib
           pkgs.python313Packages.seaborn
           pkgs.python313Packages.scikit-learn
+          pkgs.python313Packages.openpyxl
         ];
 
         shellHook = ''

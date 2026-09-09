@@ -44,17 +44,17 @@ def atualizar_progresso(atual, total, sequencias_totais):
     )
 
 
-def rodar_thread(caminho_csv, data, tipo_marcador):
+def rodar_thread(caminho_csv, data):
     btn_iniciar.config(state="disabled")
     stdout_original = sys.stdout
 
     try:
         sys.stdout = RedirecionadorTexto(log)
         
+        # Chama a pipeline sem precisar passar o parâmetro 'marcador'
         executa_pipeline(
             caminho_csv=caminho_csv,
             data_inicial=data,
-            marcador=tipo_marcador,
             callback_progresso=atualizar_progresso,
             callback_log=escrever_log_com_cor
         )
@@ -69,7 +69,6 @@ def rodar_thread(caminho_csv, data, tipo_marcador):
 def iniciar():
     arquivo = entrada_csv.get().strip()
     data = entrada_data.get().strip()
-    tipo_marcador = marcador.get()
 
     if not arquivo:
         messagebox.showwarning("Aviso", "Por favor, selecione um arquivo CSV!")
@@ -81,7 +80,7 @@ def iniciar():
 
     thread = threading.Thread(
         target=rodar_thread,
-        args=(arquivo, data, tipo_marcador),
+        args=(arquivo, data),
         daemon=True
     )
     thread.start()
@@ -89,22 +88,23 @@ def iniciar():
 
 # Configuração da Interface
 janela = tk.Tk()
-janela.title("Pipeline NCBI")
-janela.geometry("600x680")
+janela.title("Pipeline NCBI - ITS2")
+janela.geometry("600x620")
 
+# Título Principal
 ttk.Label(
     janela,
-    text="Pesquisa de Sequências",
+    text="Pesquisa de Sequências (ITS2)",
     font=("Arial", 20)
 ).pack(pady=15)
 
-# Data (carrega a última data gravada em ultimas_pesquisa.txt)
+# Campo Data Inicial
 ttk.Label(janela, text="Data inicial:").pack()
 entrada_data = ttk.Entry(janela)
 entrada_data.pack(pady=5)
 entrada_data.insert(0, carregar_data("ultimas_pesquisa.txt"))
 
-# CSV
+# Campo Arquivo CSV
 ttk.Label(janela, text="Arquivo de espécies:").pack(pady=(15, 5))
 entrada_csv = ttk.Entry(janela, width=50)
 entrada_csv.pack()
@@ -115,16 +115,6 @@ ttk.Button(
     command=selecionar_csv
 ).pack(pady=5)
 
-# Marcador
-ttk.Label(janela, text="Marcador:").pack(pady=(15, 5))
-marcador = ttk.Combobox(
-    janela,
-    values=["ITS2", "matK"],
-    state="readonly"
-)
-marcador.set("ITS2")
-marcador.pack()
-
 # Botão Iniciar
 btn_iniciar = ttk.Button(
     janela,
@@ -133,7 +123,7 @@ btn_iniciar = ttk.Button(
 )
 btn_iniciar.pack(pady=20)
 
-# Log com estilização de cores
+# Caixa de Logs
 log = tk.Text(janela, height=10, width=65)
 log.tag_config("verde", foreground="#008000")
 log.tag_config("vermelho", foreground="#D8000C")
@@ -141,7 +131,7 @@ log.tag_config("amarelo", foreground="#DAA520")
 log.tag_config("normal", foreground="#000000")
 log.pack(pady=5)
 
-# Progresso com Texto + Barra
+# Barra e Rótulo de Progresso
 lbl_progresso = ttk.Label(janela, text="Progresso: 0/0 espécies (0%) | Sequências encontradas: 0")
 lbl_progresso.pack(pady=(10, 2))
 
