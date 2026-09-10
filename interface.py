@@ -88,13 +88,13 @@ def iniciar():
 
 # Configuração da Interface
 janela = tk.Tk()
-janela.title("Pipeline NCBI - ITS2")
+janela.title("Pipeline NCBI - matK")
 janela.geometry("600x620")
 
 # Título Principal
 ttk.Label(
     janela,
-    text="Pesquisa de Sequências (ITS2)",
+    text="Pesquisa de Sequências (matK)",
     font=("Arial", 20)
 ).pack(pady=15)
 
