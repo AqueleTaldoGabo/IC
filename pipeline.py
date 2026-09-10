@@ -33,7 +33,7 @@ def executa_pipeline(caminho_csv, data_inicial, callback_progresso=None, callbac
 
     listaNomeOficial = df["specie"].unique()
 
-    search_term = f'(ITS2[Gene] OR "internal transcribed spacer 2"[All Fields]) AND 200:5000[Sequence Length] AND {dataApartir}[PDAT]:3000/12/31[PDAT]'
+    search_term = f'((matK[Gene] OR "maturase K"[All Fields]) AND 200:5000[Sequence Length] AND {dataApartir}[PDAT]:3000/12/31[PDAT])'
 
     print(f"Iniciando busca a partir da data: {dataApartir}")
 
@@ -199,7 +199,7 @@ def executa_pipeline(caminho_csv, data_inicial, callback_progresso=None, callbac
             except Exception:
                 time.sleep(2)
 
-    nome_fasta = f"ITS2_Atlantic_Forest.fasta"
+    nome_fasta = f"matK_Atlantic_Forest.fasta"
     with open(nome_fasta, modo_escrita) as out:
         SeqIO.write(sequences, out, "fasta")
 
@@ -224,7 +224,7 @@ def executa_pipeline(caminho_csv, data_inicial, callback_progresso=None, callbac
         except ValueError:
             rank_map_total[taxid] = {}
 
-    nome_tax_fasta = f"ITS2_Atlantic_Forest_tax.fasta"
+    nome_tax_fasta = f"matK_Atlantic_Forest_tax.fasta"
     with open(nome_tax_fasta, modo_escrita) as out:
         for seq, taxid in zip(sequences, tax_ids):
             rank_map = rank_map_total.get(taxid, {})
